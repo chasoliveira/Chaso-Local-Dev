@@ -125,21 +125,37 @@ Available profiles:
 - `alloy`: Alloy only
 
 Grafana is provisioned with Loki as a datasource automatically.
-OpenBao uses file storage in the `openbao_data` Docker volume. It keeps transit keys, policies, and auth methods across normal container restarts and recreations.
-Caddy serves friendly local hostnames on `CADDY_HTTP_PORT`, which defaults to `80`.
+OpenBao uses single-node Raft storage in `openbao_raft_data`, with a separate `openbao_logs` volume. It keeps transit keys, policies, and auth methods across normal container restarts and recreations. The permissions helper prepares both volumes before the server starts.
+Caddy serves friendly local hostnames on `CADDY_HTTP_PORT`, which defaults to `80`. Its default page is a dashboard listing configured Caddy sites with favicons and live Online/Offline checks; availability is checked through Caddy, without Docker discovery.
 
 ## OpenBao First Boot
 
-OpenBao does not run in dev mode. On the first boot, initialize and unseal it once:
+OpenBao follows the production layout: Raft storage, HTTP listener, UI, telemetry without hostnames, and a readiness health check. The local image remains `2.6.2`; production currently uses `2.5.1`. The advertised API address is `http://localhost:${OPENBAO_PORT}`, and the internal cluster address is `http://openbao:8201`. The configuration stays in `docker/openbao/config.hcl`. Memory locking remains disabled for the local Raft server.
+
+Start or recreate the service:
 
 ```bash
-export BAO_ADDR=http://localhost:8200
-bao operator init -key-shares=1 -key-threshold=1
-bao operator unseal
-bao login
+docker compose --env-file docker/.env -f docker/docker-compose.yml --profile secrets up -d
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec openbao bao status
 ```
 
-Store the generated unseal key and initial root token somewhere local and private. After that, configure transit, policies, and AppRole as usual. The data is retained in the `openbao_data` volume unless that volume is deleted.
+`BAO_ADDR` is set inside the container, so `exec openbao bao ...` uses HTTP automatically. A host-installed CLI still needs `export BAO_ADDR=http://localhost:8200`.
+
+If status shows `Initialized: false`, initialize once, then unseal and log in using the interactive prompts:
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec openbao bao operator init -key-shares=1 -key-threshold=1
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec openbao bao operator unseal
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec openbao bao login
+```
+
+Store the generated unseal key and initial root token somewhere local and private. After a restart, unseal using the existing key; do not initialize again. `bao status` returns exit code 2 when sealed. The health check reports unhealthy while sealed or uninitialized, so use `up -d` for first boot rather than `up --wait`. The permissions helper exiting successfully is expected.
+
+### Existing file-storage data
+
+The previous `openbao_data` volume is retained, but is no longer mounted. Switching to Raft does not migrate that data: the new Raft volume starts as a separate, uninitialized instance with its own key and token. If you need the previous secrets, migrate them before applying this change. To access the previous instance, restore the previous Compose and HCL configuration and recreate the service with its original volume. Do not delete volumes or run `down -v` if you need to preserve either instance.
+
+The logs volume is available for file audit devices; mounting it alone does not enable audit logging. Server logs remain available through `docker compose logs openbao`.
 
 ## Windows And WSL DNS Setup
 

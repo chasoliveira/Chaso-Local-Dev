@@ -1,0 +1,14 @@
+# Add extra local routes for other stacks in this directory.
+# Example:
+#
+# api.localhost {
+# 	reverse_proxy my-api:8080
+# }
+
+http://engineering-chronicles.{$LOCAL_BASE_DOMAIN} {
+    reverse_proxy web:4321
+}
+
+http://editorial-studio.{$LOCAL_BASE_DOMAIN} {
+    reverse_proxy editorial-studio:4310
+}

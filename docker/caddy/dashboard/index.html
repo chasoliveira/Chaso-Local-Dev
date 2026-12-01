@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111827" />
+    <title>Chaso Local Services</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="eyebrow">Caddy local gateway</p>
+          <h1>Chaso Local services</h1>
+          <p class="subtitle">Configured routes and their current reachability.</p>
+        </div>
+        <button id="refresh" type="button">Refresh</button>
+      </header>
+      <p id="summary" aria-live="polite">Checking configured sites…</p>
+      <div class="filters" aria-label="Filter and sort sites">
+        <label class="filter-control" for="name-filter">
+          <span>Name</span>
+          <input id="name-filter" type="search" placeholder="Search by name or hostname" autocomplete="off" />
+        </label>
+        <label class="filter-control" for="status-filter">
+          <span>Status</span>
+          <select id="status-filter">
+            <option value="all">All statuses</option>
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+          </select>
+        </label>
+        <label class="filter-control" for="sort-order">
+          <span>Order</span>
+          <select id="sort-order">
+            <option value="online">Online first</option>
+            <option value="name">Name (A–Z)</option>
+          </select>
+        </label>
+      </div>
+      <section id="sites" aria-label="Configured Caddy sites"></section>
+    </main>
+  </body>
+</html>

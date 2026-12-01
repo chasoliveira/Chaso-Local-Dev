@@ -1,0 +1,24 @@
+# Add extra local routes for other stacks in this directory.
+# Example:
+#
+# api.localhost {
+# 	reverse_proxy my-api:8080
+# }
+
+http://civon.{$LOCAL_BASE_DOMAIN} {
+    route {
+        @bff path /api/workspace /api/workspace/* /api/admin /api/admin/* /api/platform /api/platform/*
+        handle @bff {
+            reverse_proxy host.docker.internal:4000
+        }
+
+        @api path /api /api/*
+        handle @api {
+            reverse_proxy host.docker.internal:5000
+        }
+
+        handle {
+            reverse_proxy host.docker.internal:4000
+        }
+    }
+}

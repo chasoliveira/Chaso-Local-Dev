@@ -1,10 +1,26 @@
 name: chaso-local-dev
 services:
+  caddy-dashboard:
+    build:
+      context: ./caddy/dashboard
+    container_name: local-caddy-dashboard
+    profiles: ["proxy", "caddy"]
+    restart: unless-stopped
+    environment:
+      LOCAL_BASE_DOMAIN: ${LOCAL_BASE_DOMAIN}
+      CADDY_HTTP_PORT: ${CADDY_HTTP_PORT}
+      PORT: 8080
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/sites:/etc/caddy/sites:ro
+
   caddy:
     image: caddy:2.10-alpine
     container_name: local-caddy
     profiles: ["proxy", "caddy"]
     restart: unless-stopped
+    depends_on:
+      - caddy-dashboard
     environment:
       LOCAL_BASE_DOMAIN: ${LOCAL_BASE_DOMAIN}
     ports:
@@ -14,6 +30,8 @@ services:
       - ./caddy/sites:/etc/caddy/sites:ro
       - caddy_data:/data
       - caddy_config:/config
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   postgres:
     image: postgres:17-alpine
@@ -100,7 +118,7 @@ services:
       - mailpit_data:/data
 
   portainer:
-    image: portainer/portainer-ce:2.27.8
+    image: portainer/portainer-ce:alpine-sts
     container_name: local-portainer
     profiles: ["tools", "portainer"]
     restart: unless-stopped
@@ -134,19 +152,47 @@ services:
     volumes:
       - azurite_data:/data
 
+  openbao-perms:
+    image: alpine:3.20
+    profiles: ["secrets", "openbao"]
+    restart: "no"
+    user: "0:0"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir -p /openbao/data /openbao/logs
+        chown 100:100 /openbao/data /openbao/logs
+        chmod 700 /openbao/data
+        chmod 755 /openbao/logs
+    volumes:
+      - openbao_raft_data:/openbao/data
+      - openbao_logs:/openbao/logs
+
   openbao:
     image: openbao/openbao:2.6.2
     container_name: local-openbao
     profiles: ["secrets", "openbao"]
     restart: unless-stopped
+    depends_on:
+      openbao-perms:
+        condition: service_completed_successfully
     command: ["server", "-config=/etc/openbao/config.hcl"]
-    cap_add:
-      - IPC_LOCK
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200
+      BAO_API_ADDR: http://localhost:${OPENBAO_PORT}
     ports:
       - "${OPENBAO_PORT}:8200"
     volumes:
       - ./openbao/config.hcl:/etc/openbao/config.hcl:ro
-      - openbao_data:/openbao/file
+      - openbao_raft_data:/openbao/data
+      - openbao_logs:/openbao/logs
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8200/v1/sys/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   loki:
     image: grafana/loki:3.4.2
@@ -208,6 +254,8 @@ volumes:
   loki_data:
   grafana_data:
   openbao_data:
+  openbao_raft_data:
+  openbao_logs:
 
 networks:
   default:

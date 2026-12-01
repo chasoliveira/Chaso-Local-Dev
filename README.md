@@ -42,6 +42,33 @@ bash scripts/link-dotfiles.sh
 docker compose --env-file docker/.env -f docker/docker-compose.yml up -d
 ```
 
+## Caddy Dashboard
+
+Start the Caddy proxy profile to open the local services dashboard:
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml --profile proxy up -d --build
+```
+
+Open `http://localhost` (or `http://localhost:${CADDY_HTTP_PORT}` when using a non-default Caddy port). The dashboard discovers every named site from the Caddyfile and imported files under `docker/caddy/sites/`, including sites whose upstreams are unavailable. It shows each route's URL, favicon discovered from the site's HTML when declared, proxy target, and Online/Offline status.
+
+Reachability checks are sent through Caddy with each configured hostname and check the site root plus paths declared in its Caddy matchers. A 5xx response or failed request marks the site Offline and displays the failing status/path. The dashboard does not inspect Docker containers or add host/DNS entries; a site's hostname must still resolve on your machine to open its link. After changing Caddy routes, restart Caddy so the proxy loads the updated configuration:
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml --profile proxy restart caddy
+```
+
+To run the dashboard Node server directly on the host instead of through its container, keep Caddy running and start the server from the repository root:
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml --profile proxy up -d caddy
+node docker/caddy/dashboard/server.js
+```
+
+Open `http://localhost:8980`. In host mode, the server uses the Caddy image through Docker to adapt the Caddyfile, and probes Caddy at `127.0.0.1:${CADDY_HTTP_PORT}`. It reads `LOCAL_BASE_DOMAIN` and `CADDY_HTTP_PORT` from `docker/.env` when they are not already exported. `CADDYFILE` is optional; it defaults to `docker/caddy/Caddyfile` when run from the repository root.
+
+See [`docs/services.md`](./docs/services.md) for local URL and hosts-file setup, and [`docker/caddy/sites/README.md`](./docker/caddy/sites/README.md) for adding routes.
+
 ## Docker In WSL2
 
 If WSL shows `The command 'docker' could not be found in this WSL 2 distro`, enable Docker Desktop integration for your distro in Windows.

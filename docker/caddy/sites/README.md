@@ -14,4 +14,5 @@ Notes:
 
 - The target service must be reachable on the Docker network named by `LOCAL_DOCKER_NETWORK`.
 - Use `*.localhost` hostnames to avoid editing the hosts file on a typical local machine.
-- After adding or changing a site file, restart or recreate the `caddy` service.
+- The Caddy landing page discovers named sites from the adapted Caddyfile, including imported files. It displays each route's hostname, reverse-proxy target, favicon when available, and an Online/Offline reachability result.
+- After adding or changing a site file, restart or recreate the `caddy` service; the dashboard reads the same mounted configuration.
